@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  # خدمة قاعدة البيانات MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: todo-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: task_management
+      MYSQL_USER: todo_user
+      MYSQL_PASSWORD: todopassword
+    ports:
+      - "3307:3306"  # تعيين المنفذ للمضيف
+    volumes:
+      - mysql_data:/var/lib/mysql  # حفظ البيانات بشكل دائم
+    networks:
+      - todo-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # خدمة التطبيق
+  app:
+    build: .  # بناء من Dockerfile الحالي
+    container_name: todo-app
+    ports:
+      - "8080:8080"  # تعيين منفذ التطبيق
+    environment:
+      # متغيرات البيئة للتطبيق
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/task_management
+      SPRING_DATASOURCE_USERNAME: todo_user
+      SPRING_DATASOURCE_PASSWORD: todopassword
+      JWT_SECRET: mySuperSecretKeyForJWTThatIsAtLeast32CharactersLong123!
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - todo-network
+    restart: unless-stopped
+
+# تعريف volumes لحفظ البيانات
+volumes:
+  mysql_data:
+
+# تعريف network للاتصال بين الخدمات
+networks:
+  todo-network:
+    driver: bridge
